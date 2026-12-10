@@ -179,10 +179,17 @@ html[lang="uk"] .trains .list{font-size:3rem}
           min: "хв", m: "хв", then: "Далі", stop: "Зупинка", noStop: "Зупинку не вказано",
           plaza: "Квінс-Плаза", elmhurst: "Іст-Елмгерст", rikers: "Острів Райкерс",
           trains: "Асторія-бульвар → Мангеттен", hi: "Макс.", lo: "Мін.", humidity: "Вологість",
-          updated: "Оновлено", demo: "ДЕМО-ЧАС АВТОБУСІВ" }
+          updated: "Оновлено", demo: "ДЕМО-ЧАС АВТОБУСІВ" },
+    es: { go: "VAMOS", leave: "SAL YA", run: "CORRE", late: "MUY TARDE", none: "SIN DATOS",
+          min: "min", m: "m", then: "Luego", stop: "Parada", noStop: "Parada sin definir",
+          plaza: "Queens Plaza", elmhurst: "East Elmhurst", rikers: "Isla Rikers",
+          trains: "Astoria Blvd → Manhattan", hi: "Máx.", lo: "Mín.", humidity: "Humedad",
+          updated: "Actualizado", demo: "HORARIOS DE PRUEBA" }
   };
   var lang = "en";
-  try { if (localStorage.getItem("busLang") === "uk") lang = "uk"; } catch (e) {}
+  var NEXT_LANG = { en: "uk", uk: "es", es: "en" };
+  var BUTTON = { en: "EN", uk: "УКР", es: "ES" };
+  try { var saved = localStorage.getItem("busLang"); if (TEXT[saved]) lang = saved; } catch (e) {}
 
   /* ---------- Voice ---------- */
   // Ukrainian: 1 хвилину, 2-4 хвилини, 5+ хвилин (11-14 take "хвилин")
@@ -194,19 +201,25 @@ html[lang="uk"] .trains .list{font-size:3rem}
   }
 
   function announcement(key, dest, mins, status) {
-    var route = key.toUpperCase(), uk = lang === "uk";
-    var demo = USE_MOCK_DATA ? (uk ? "Демо. " : "Demo times. ") : "";
-    if (mins === undefined) return (uk ? "Немає даних про автобус " : "No data for the ") + route + ".";
-    var when = mins < 1 ? (uk ? "зараз" : "now")
-      : uk ? "через " + ukMinutes(mins) : "in " + mins + (mins === 1 ? " minute" : " minutes");
-    return demo + (uk ? "Автобус " + route + ", напрямок " + dest + ", прибуде " + when
-                      : route + " to " + dest + " arrives " + when) + ". " + status.toLowerCase() + ".";
+    var route = key.toUpperCase(), uk = lang === "uk", es = lang === "es";
+    var demo = USE_MOCK_DATA ? (uk ? "Демо. " : es ? "Horarios de prueba. " : "Demo times. ") : "";
+    if (mins === undefined) {
+      return (uk ? "Немає даних про автобус " : es ? "No hay datos del autobús " : "No data for the ") + route + ".";
+    }
+    var when = mins < 1 ? (uk ? "зараз" : es ? "ahora" : "now")
+      : uk ? "через " + ukMinutes(mins)
+      : (es ? "en " + mins + (mins === 1 ? " minuto" : " minutos")
+                                : "in " + mins + (mins === 1 ? " minute" : " minutes"));
+    var line = uk ? "Автобус " + route + ", напрямок " + dest + ", прибуде " + when
+             : es ? "El autobús " + route + " hacia " + dest + " llega " + when
+             : route + " to " + dest + " arrives " + when;
+    return demo + line + ". " + status.toLowerCase() + ".";
   }
 
   function speak(text) {
     if (!window.speechSynthesis || !text) return;
     var u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === "uk" ? "uk-UA" : "en-US";
+    u.lang = { en: "en-US", uk: "uk-UA", es: "es-US" }[lang];
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
   }
@@ -339,7 +352,7 @@ html[lang="uk"] .trains .list{font-size:3rem}
     card.querySelector(".num").textContent = mins.length ? mins[0] : "--";
     card.querySelector(".then").textContent = T.then + " " + (mins.length > 1 ? mins[1] + " " + T.min : "--");
     card.querySelector(".status").textContent = label;
-    card.querySelector(".stop").textContent = (lang === "uk" ? "→ " + dest : dest + "-bound") +
+    card.querySelector(".stop").textContent = (lang === "uk" ? "→ " + dest : lang === "es" ? "Hacia " + dest : dest + "-bound") +
       " · " + (stopId ? T.stop + " " + stopId : T.noStop);
     card.querySelector(".unit").textContent = T.min;
   }
@@ -354,7 +367,7 @@ html[lang="uk"] .trains .list{font-size:3rem}
     document.documentElement.lang = lang;
     document.querySelector(".trains .title").textContent = TEXT[lang].trains;
     $("demo").textContent = TEXT[lang].demo;
-    $("lang").textContent = lang === "en" ? "УКР" : "EN";
+    $("lang").textContent = BUTTON[NEXT_LANG[lang]];   // shows the next language
     $("updated").textContent = TEXT[lang].updated + " " + (updatedAt ? clock(new Date(updatedAt), true) : "--");
     renderCard("q69", fresh, now);
     renderCard("q100", fresh, now);
@@ -398,7 +411,7 @@ html[lang="uk"] .trains .list{font-size:3rem}
   });
 
   $("lang").addEventListener("click", function () {
-    lang = lang === "en" ? "uk" : "en";
+    lang = NEXT_LANG[lang];
     try { localStorage.setItem("busLang", lang); } catch (e) {}
     render();
   });
