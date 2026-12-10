@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Bus Board">
+<title>Bus Board</title>
+<script>
+/* ================= CONFIG ================= */
+var WALK_TIME_Q69  = 6;          // minutes from your door to the stop
+var WALK_TIME_Q100 = 3;
+
+var Q69_STOP_ID  = "552956";
+var Q100_STOP_ID = "553229";
+
+// Opposite direction (direction button at the top). Add the stop numbers from the signs across the street.
+var Q69_REVERSE_STOP_ID  = "";
+var Q100_REVERSE_STOP_ID = "";
+var WALK_TIME_Q69_REVERSE  = 6;
+var WALK_TIME_Q100_REVERSE = 3;
+var REVERSE_SECONDS = 60;        // then it flips back on its own
+
+// Weather is live from Open-Meteo.com (no key needed). Coordinates are central Astoria.
+var WEATHER_LAT = 40.772;
+var WEATHER_LON = -73.926;
+
+var RELAX_BUFFER = 10;           // buffer >= this: GO (green)
+var LEAVE_BUFFER = 4;            // buffer >= this: LEAVE NOW (yellow), below: RUN (orange)
+                                 // bus closer than your walk: TOO LATE (red)
+
+var REFRESH_SECONDS = 30;
+var STALE_SECONDS   = 90;        // older data than this is hidden, not trusted
+var USE_MOCK_DATA   = true;      // set false once loadLiveData() is written
+
+var MOCK = {                     // minutes from page load
+  q69:  [12, 24, 37],
+  q100: [7, 19, 31],
+  q69rev:  [17, 29, 41],
+  q100rev: [9, 22, 35],
+  trains: [["N", 3], ["W", 8], ["N", 12], ["W", 18]]
+};
+/* ========================================== */
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html{font-size:10px}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;
+  font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-font-smoothing:antialiased}
+.row{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;
+  -webkit-justify-content:space-between;justify-content:space-between}
+.band{position:absolute;left:0;right:0;padding:0 2rem;white-space:nowrap}
+header{top:0;height:10%;font-size:5rem;font-weight:700}
+main{position:absolute;top:10%;height:75%;left:0;right:0;padding:0 1rem;
+  display:-webkit-flex;display:flex}
+.card{-webkit-flex:1;flex:1;min-width:0;margin:0 .6rem;border-radius:1.4rem;background:#222;
+  display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;
+  -webkit-align-items:center;align-items:center;
+  -webkit-justify-content:space-between;justify-content:space-between;
+  padding:1.6rem 1rem 2rem;text-align:center;white-space:nowrap}
+.green{background:#0b5e2b}
+.amber{background:#ffd60a;color:#000}
+.orange{background:#ff7a00;color:#000}
+.red{background:#a30d14}
+.route{font-size:7rem;font-weight:800;line-height:1}
+.dest{font-size:2.8rem;font-weight:700;margin-top:.4rem}
+.stop{font-size:1.5rem;opacity:.75;margin-top:.3rem}
+.next{font-size:23rem;font-weight:800;line-height:.85;letter-spacing:-.04em}
+.unit{font-size:4rem;font-weight:700;letter-spacing:0;margin-left:.8rem}
+.then{font-size:3.8rem;font-weight:700}
+.status{font-size:7.4rem;font-weight:800;line-height:1}
+.trains{top:85%;height:10%;border-top:.2rem solid #333}
+.trains .title{font-size:2.4rem;color:#bbb;font-weight:700}
+.trains .list{font-size:3.6rem;font-weight:700}
+.dot{color:#666;margin:0 1rem}
+footer{top:95%;height:5%;font-size:1.7rem;color:#999;border-top:.1rem solid #222}
+.demo{color:#000;background:#fff;font-weight:800;padding:0 .8rem;margin-left:1.5rem}
+.arrival{display:contents}
+.card{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.card.reversed{box-shadow:inset 0 0 0 .8rem #fff}
+.reversed .dest{background:#fff;color:#000;padding:0 .8rem;border-radius:.6rem;display:inline-block}
+/* Horizontal rows (body.rows): the sooner bus moves to the top */
+.rows main{-webkit-flex-direction:column;flex-direction:column}
+.rows .card{-webkit-flex-direction:row;flex-direction:row;margin:.5rem 0;padding:0 2rem;min-height:0}
+.rows .card>div:first-child{width:27rem;text-align:left}
+.rows .arrival{display:block;-webkit-flex:1;flex:1}
+.rows .next{font-size:18rem;line-height:.9}
+.rows .then{font-size:3.4rem}
+.rows .status{width:32rem;white-space:normal;font-size:8.4rem;line-height:.95}
+header button{position:absolute;left:50%;width:7rem;height:5.6rem;color:#fff;background:#222;
+  border:.2rem solid #666;border-radius:1rem;-webkit-appearance:none;
+  display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center}
+header button svg{width:3.8rem;height:3.8rem}
+#direction{margin-left:-9rem}
+#direction.on{background:#fff;color:#000;border-color:#fff}
+#layout{margin-left:-1rem}
+#lang{margin-left:7rem;font:700 2.4rem "Helvetica Neue",Helvetica,Arial,sans-serif}
+.wx{width:1.2em;height:1.2em;vertical-align:-.25em;margin-right:.25em}
+.wxbox{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
+.wxmore{font-size:2.2rem;line-height:1.25;color:#ccc;margin-left:1.8rem;white-space:pre}
+/* Ukrainian words are longer */
+html[lang="uk"] .status{font-size:5.4rem}
+html[lang="uk"] .rows .status{font-size:5rem;line-height:1.1}
+html[lang="uk"] .trains .list{font-size:3rem}
+</style>
+</head>
+<body>
+
+<header class="band row">
+  <div class="wxbox"><div id="weatherTop">--°F</div><div class="wxmore"><div id="hilo">H --°  L --°</div><div id="humidity">Humidity --%</div></div></div>
+  <button type="button" id="direction" aria-label="Switch bus direction">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 12V10a4 4 0 0 1 4-4h11M15.500 2.500L19 6l-3.500 3.500"/>
+      <path d="M20 12v2a4 4 0 0 1-4 4H5M8.500 14.500L5 18l3.500 3.500"/>
+    </svg>
+  </button>
+  <button type="button" id="layout" aria-label="Rotate layout">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="7.500" y="6.500" width="9" height="11" rx="1.500" transform="rotate(-45 12 12)"/>
+      <path d="M14 2.200a10 10 0 0 1 7.800 7.800M19 8.500l2.800 1.500 1-3M10 21.800A10 10 0 0 1 2.200 14M5 15.500L2.200 14l-1 3"/>
+    </svg>
+  </button>
+  <button type="button" id="lang">УКР</button>
+  <div id="clockTop">--:--</div>
+</header>
+
+<main>
+  <section class="card" id="card-q69">
+    <div><div class="route">Q69</div><div class="dest">Queens Plaza</div><div class="stop"></div></div>
+    <div class="arrival"><div class="next"><span class="num">--</span><span class="unit">min</span></div><div class="then">Then --</div></div>
+    <div class="status">NO DATA</div>
+  </section>
+  <section class="card" id="card-q100">
+    <div><div class="route">Q100</div><div class="dest">Queens Plaza</div><div class="stop"></div></div>
+    <div class="arrival"><div class="next"><span class="num">--</span><span class="unit">min</span></div><div class="then">Then --</div></div>
+    <div class="status">NO DATA</div>
+  </section>
+</main>
+
+<div class="band row trains">
+  <div class="title">Astoria Blvd → Manhattan</div>
+  <div class="list" id="trains">--</div>
+</div>
+
+<footer class="band row">
+  <div><span id="weatherBottom">--°F</span> · Open-Meteo.com</div>
+  <div id="clockBottom">--:--</div>
+  <div><span id="updated">Last refresh --</span><span class="demo" id="demo">DEMO BUS TIMES</span></div>
+</footer>
+
+<script>
+(function () {
+  // Written in ES5 so that old iPads can run it.
+  function $(id) { return document.getElementById(id); }
+
+  // Scale everything from a 1024x768 design.
+  function fit() {
+    var s = Math.min(window.innerWidth / 102.4, window.innerHeight / 76.8);
+    document.documentElement.style.fontSize = s + "px";
+  }
+
+  function clock(d, seconds) {
+    function two(n) { return (n < 10 ? "0" : "") + n; }
+    var uk = lang === "uk";
+    return (uk ? d.getHours() : d.getHours() % 12 || 12) + ":" + two(d.getMinutes()) +
+      (seconds ? ":" + two(d.getSeconds()) : "") + (uk ? "" : d.getHours() < 12 ? " AM" : " PM");
+  }
+
+  /* ---------- Languages ---------- */
+  var TEXT = {
+    en: { go: "GO", leave: "LEAVE NOW", run: "RUN", late: "TOO LATE", none: "NO DATA",
+          min: "min", m: "m", then: "Then", stop: "Stop", noStop: "Stop not set",
+          plaza: "Queens Plaza", elmhurst: "East Elmhurst", rikers: "Rikers Island",
+          trains: "Astoria Blvd → Manhattan", hi: "H", lo: "L", humidity: "Humidity",
+          updated: "Last refresh", demo: "DEMO BUS TIMES" },
+    uk: { go: "ЙДЕМО", leave: "ЧАС ВИХОДИТИ", run: "БІЖИМО", late: "ЗАПІЗНО", none: "НЕМАЄ ДАНИХ",
+          min: "хв", m: "хв", then: "Далі", stop: "Зупинка", noStop: "Зупинку не вказано",
+          plaza: "Квінс-Плаза", elmhurst: "Іст-Елмгерст", rikers: "Острів Райкерс",
+          trains: "Асторія-бульвар → Мангеттен", hi: "Макс.", lo: "Мін.", humidity: "Вологість",
+          updated: "Оновлено", demo: "ДЕМО-ЧАС АВТОБУСІВ" }
+  };
+  var lang = "en";
+  try { if (localStorage.getItem("busLang") === "uk") lang = "uk"; } catch (e) {}
+
+  /* ---------- Voice ---------- */
+  // Ukrainian: 1 хвилину, 2-4 хвилини, 5+ хвилин (11-14 take "хвилин")
+  function ukMinutes(n) {
+    var one = n % 10, two = n % 100;
+    if (one === 1 && two !== 11) return n + " хвилину";
+    if (one >= 2 && one <= 4 && (two < 12 || two > 14)) return n + " хвилини";
+    return n + " хвилин";
+  }
+
+  function announcement(key, dest, mins, status) {
+    var route = key.toUpperCase(), uk = lang === "uk";
+    var demo = USE_MOCK_DATA ? (uk ? "Демо. " : "Demo times. ") : "";
+    if (mins === undefined) return (uk ? "Немає даних про автобус " : "No data for the ") + route + ".";
+    var when = mins < 1 ? (uk ? "зараз" : "now")
+      : uk ? "через " + ukMinutes(mins) : "in " + mins + (mins === 1 ? " minute" : " minutes");
+    return demo + (uk ? "Автобус " + route + ", напрямок " + dest + ", прибуде " + when
+                      : route + " to " + dest + " arrives " + when) + ". " + status.toLowerCase() + ".";
+  }
+
+  function speak(text) {
+    if (!window.speechSynthesis || !text) return;
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = lang === "uk" ? "uk-UA" : "en-US";
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  }
+
+  /* ---------- Data ----------
+     Both loaders call done() with:
+     { q69: [epochMs...], q100: [epochMs...], q69rev: [...], q100rev: [...], trains: [{line, at}...] }  */
+  var start = new Date().getTime();
+
+  // Mock buses repeat every 36 minutes so the board never runs empty.
+  function mockTimes(mins, now) {
+    var out = [], cycle, i, t;
+    for (cycle = Math.floor((now - start) / 2160000); out.length < mins.length; cycle++) {
+      for (i = 0; i < mins.length; i++) {
+        t = start + (cycle * 36 + mins[i]) * 60000 + 45000;
+        if (t > now && out.length < mins.length) out.push(t);
+      }
+    }
+    return out;
+  }
+
+  function loadMockData(done) {
+    var now = new Date().getTime();
+    var lines = MOCK.trains.map(function (t) { return t[0]; });
+    var times = mockTimes(MOCK.trains.map(function (t) { return t[1]; }), now);
+    done({
+      q69: mockTimes(MOCK.q69, now),
+      q100: mockTimes(MOCK.q100, now),
+      q69rev: mockTimes(MOCK.q69rev, now),
+      q100rev: mockTimes(MOCK.q100rev, now),
+      trains: times.map(function (at, i) { return { line: lines[i], at: at }; })
+    });
+  }
+
+  // TODO: MTA Bus Time (Q69_STOP_ID, Q100_STOP_ID), subway GTFS-realtime.
+  // Call done(data) on success. On failure, do nothing: the board will show NO DATA.
+  function loadLiveData(done) {}
+
+  var CLOUD = '<path d="M9 23h15a6 6 0 0 0 .6-12A8 8 0 0 0 9.400 12.100 5.500 5.500 0 0 0 9 23z" fill="#c9d1d9"/>';
+  var ICONS = {
+    snowy: '<g transform="translate(0 -3)">' + CLOUD + '</g><path d="M10 26h.1M16 29h.1M22 26h.1" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>',
+    sunny: '<circle cx="16" cy="16" r="7" fill="#ffd60a"/><path d="M16 2v4M16 26v4M2 16h4M26 16h4M6 6l3 3M23 23l3 3M6 26l3-3M23 9l3-3" stroke="#ffd60a" stroke-width="2.5" stroke-linecap="round"/>',
+    cloudy: '<g transform="translate(0 1)">' + CLOUD + '</g>',
+    rainy: '<g transform="translate(0 -3)">' + CLOUD + '</g><path d="M11 23l-2 6M17 23l-2 6M23 23l-2 6" stroke="#4da3ff" stroke-width="2.5" stroke-linecap="round"/>'
+  };
+  function weatherIcon(name) {
+    return ICONS[name] ? '<svg class="wx" viewBox="0 0 32 32" role="img" aria-label="' + name + '">' + ICONS[name] + '</svg>' : "";
+  }
+
+  /* ---------- Live weather ---------- */
+  var weather = null, weatherAt = 0;
+
+  // WMO weather codes
+  function condition(code) {
+    if (code <= 1) return "sunny";
+    if (code <= 48) return "cloudy";
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snowy";
+    return "rainy";
+  }
+
+  function loadWeather() {
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + WEATHER_LAT + "&longitude=" + WEATHER_LON +
+      "&current=temperature_2m,relative_humidity_2m,weather_code&daily=temperature_2m_max,temperature_2m_min" +
+      "&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=1";
+    var x = new XMLHttpRequest();
+    x.open("GET", url);
+    x.timeout = 15000;
+    x.onload = function () {
+      try {
+        var r = JSON.parse(x.responseText);
+        weather = {
+          temp: Math.round(r.current.temperature_2m),
+          humidity: Math.round(r.current.relative_humidity_2m),
+          condition: condition(r.current.weather_code),
+          high: Math.round(r.daily.temperature_2m_max[0]),
+          low: Math.round(r.daily.temperature_2m_min[0])
+        };
+        weatherAt = new Date().getTime();
+        render();
+      } catch (e) {}   // keep the last reading; it expires after an hour
+    };
+    x.send();
+  }
+
+  function renderWeather(now) {
+    var w = weather && now - weatherAt < 3600000 ? weather : null;
+    $("weatherTop").innerHTML = w ? weatherIcon(w.condition) + w.temp + "°F" : "--°F";
+    $("weatherBottom").textContent = (w ? w.temp : "--") + "°F";
+    $("hilo").textContent = TEXT[lang].hi + " " + (w ? w.high : "--") + "°  " + TEXT[lang].lo + " " + (w ? w.low : "--") + "°";
+    $("humidity").textContent = TEXT[lang].humidity + " " + (w ? w.humidity : "--") + "%";
+  }
+
+  /* ---------- Display ---------- */
+  var data = null, updatedAt = 0;
+
+  function minutesLeft(at, now) { return Math.floor((at - now) / 60000); }
+
+  var flipBack = 0;                     // time both cards return to Queens Plaza
+  var spoken = {};                      // what each card would announce
+
+  function renderCard(key, fresh, now) {
+    var q69 = key === "q69", reversed = flipBack > now;
+    var id = "card-" + key;
+    var times = fresh ? data[reversed ? key + "rev" : key] : [];
+    var walk = q69 ? (reversed ? WALK_TIME_Q69_REVERSE : WALK_TIME_Q69)
+                   : (reversed ? WALK_TIME_Q100_REVERSE : WALK_TIME_Q100);
+    var stopId = q69 ? (reversed ? Q69_REVERSE_STOP_ID : Q69_STOP_ID)
+                     : (reversed ? Q100_REVERSE_STOP_ID : Q100_STOP_ID);
+    var T = TEXT[lang];
+    var dest = !reversed ? T.plaza : (q69 ? T.elmhurst : T.rikers);
+    var card = $(id);
+    var mins = times.filter(function (t) { return t > now; })
+                    .sort(function (a, b) { return a - b; })
+                    .map(function (t) { return minutesLeft(t, now); });
+    // Skip buses you can't walk to in time. If none are reachable, keep them and show TOO LATE.
+    var catchable = mins.filter(function (m) { return m >= walk; });
+    if (catchable.length) mins = catchable;
+    var color = "", label = T.none;
+    if (mins.length) {
+      var buffer = mins[0] - walk;
+      if (buffer >= RELAX_BUFFER)      { color = "green"; label = T.go; }
+      else if (buffer >= LEAVE_BUFFER) { color = "amber"; label = T.leave; }
+      else if (buffer >= 0)            { color = "orange"; label = T.run; }
+      else                             { color = "red";   label = T.late; }
+    }
+    spoken[key] = announcement(key, dest, mins[0], label);
+    card.className = "card " + color + (reversed ? " reversed" : "");
+    card.querySelector(".dest").textContent = dest;
+    card.style.order = document.body.className === "rows" && mins.length ? mins[0] : (mins.length ? 0 : 9999);
+    card.querySelector(".num").textContent = mins.length ? mins[0] : "--";
+    card.querySelector(".then").textContent = T.then + " " + (mins.length > 1 ? mins[1] + " " + T.min : "--");
+    card.querySelector(".status").textContent = label;
+    card.querySelector(".stop").textContent = (lang === "uk" ? "→ " + dest : dest + "-bound") +
+      " · " + (stopId ? T.stop + " " + stopId : T.noStop);
+    card.querySelector(".unit").textContent = T.min;
+  }
+
+  function render() {
+    var d = new Date(), now = d.getTime();
+    var fresh = data && now - updatedAt <= STALE_SECONDS * 1000;
+
+    $("clockTop").textContent = $("clockBottom").textContent = clock(d);
+    renderWeather(now);
+    $("direction").className = flipBack > now ? "on" : "";
+    document.documentElement.lang = lang;
+    document.querySelector(".trains .title").textContent = TEXT[lang].trains;
+    $("demo").textContent = TEXT[lang].demo;
+    $("lang").textContent = lang === "en" ? "УКР" : "EN";
+    $("updated").textContent = TEXT[lang].updated + " " + (updatedAt ? clock(new Date(updatedAt), true) : "--");
+    renderCard("q69", fresh, now);
+    renderCard("q100", fresh, now);
+
+    var trains = (fresh ? data.trains : []).filter(function (t) { return t.at > now; }).slice(0, 4);
+    $("trains").innerHTML = trains.map(function (t) {
+      return (t.line === "W" ? "W" : "N") + " " + minutesLeft(t.at, now) + TEXT[lang].m;
+    }).join('<span class="dot">•</span>') || "--";
+  }
+
+  function refresh() {
+    (USE_MOCK_DATA ? loadMockData : loadLiveData)(function (result) {
+      data = result;
+      updatedAt = new Date().getTime();
+      render();
+    });
+  }
+
+  // Layout button. The choice is remembered on this iPad.
+  try { document.body.className = localStorage.getItem("busLayout") === "columns" ? "" : "rows"; }
+  catch (e) { document.body.className = "rows"; }
+  $("layout").addEventListener("click", function () {
+    document.body.className = document.body.className === "rows" ? "" : "rows";
+    try { localStorage.setItem("busLayout", document.body.className || "columns"); } catch (e) {}
+    render();
+  });
+
+  // Direction button: both buses flip, then return on their own.
+  $("direction").addEventListener("click", function () {
+    var now = new Date().getTime();
+    flipBack = flipBack > now ? 0 : now + REVERSE_SECONDS * 1000;
+    render();
+  });
+
+  // Tap a bus card to hear its next arrival.
+  ["q69", "q100"].forEach(function (key) {
+    $("card-" + key).addEventListener("click", function () {
+      render();
+      speak(spoken[key]);
+    });
+  });
+
+  $("lang").addEventListener("click", function () {
+    lang = lang === "en" ? "uk" : "en";
+    try { localStorage.setItem("busLang", lang); } catch (e) {}
+    render();
+  });
+
+  $("demo").style.display = USE_MOCK_DATA ? "" : "none";
+  window.addEventListener("resize", fit);
+  document.addEventListener("touchmove", function (e) { e.preventDefault(); }, false);
+  fit();
+  refresh();
+  render();
+  setInterval(refresh, REFRESH_SECONDS * 1000);
+  setInterval(render, 1000);
+  loadWeather();
+  setInterval(loadWeather, 600000);   // every 10 minutes
+})();
+</script>
+</body>
+</html>
