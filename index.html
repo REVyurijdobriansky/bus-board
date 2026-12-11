@@ -216,15 +216,24 @@ html[lang="uk"] .trains .list{font-size:3rem}
     var line = uk ? "Автобус " + route + ", напрямок " + dest + ", прибуде " + when
              : es ? "El autobús " + route + " hacia " + dest + " llega " + when
              : route + " to " + dest + " arrives " + when;
-    return demo + line + ". " + status.toLowerCase() + ".";
+    return demo + line + ".||" + status.toLowerCase() + ".";   // "||" = pause before the status
   }
 
+  var speakId = 0;
   function speak(text) {
-    if (!window.speechSynthesis || !text) return;
-    var u = new SpeechSynthesisUtterance(text);
-    u.lang = { en: "en-US", uk: "uk-UA", es: "es-US" }[lang];
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
+    var synth = window.speechSynthesis;
+    if (!synth || !text) return;
+    var parts = text.split("||"), i = 0, id = ++speakId;
+    synth.cancel();
+    // Say the arrival, take a breath, then say the status. Uk/es are slowed a little.
+    (function next() {
+      if (id !== speakId || i >= parts.length) return;
+      var u = new SpeechSynthesisUtterance(parts[i++]);
+      u.lang = { en: "en-US", uk: "uk-UA", es: "es-US" }[lang];
+      u.rate = lang === "en" ? 1 : 0.8;
+      u.onend = function () { setTimeout(next, 700); };
+      synth.speak(u);
+    })();
   }
 
   /* ---------- Data ----------
