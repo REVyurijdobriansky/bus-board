@@ -204,7 +204,7 @@ html[lang="uk"] .trains .list{font-size:3rem}
   function announcement(key, dest, mins, status) {
     var route = key.toUpperCase(), uk = lang === "uk", es = lang === "es";
     // Ukrainian voices can drop digits in "Q100", so spell the route out in words.
-    if (uk) route = { q69: "к’ю шістдесят дев’ять", q100: "к’ю сто" }[key] || route;
+    if (uk) route = { q69: "кю шістдесят дев’ять", q100: "кю сто" }[key] || route;
     var demo = USE_MOCK_DATA ? (uk ? "Демо. " : es ? "Horarios de prueba. " : "Demo times. ") : "";
     if (mins === undefined) {
       return (uk ? "Немає даних про автобус " : es ? "No hay datos del autobús " : "No data for the ") + route + ".";
