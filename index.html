@@ -30,9 +30,10 @@ var RELAX_BUFFER = 10;           // buffer >= this: GO (green)
 var LEAVE_BUFFER = 4;            // buffer >= this: LEAVE NOW (yellow), below: RUN (orange)
                                  // bus closer than your walk: TOO LATE (red)
 
-var REFRESH_SECONDS = 30;
-var STALE_SECONDS   = 90;        // older data than this is hidden, not trusted
-var USE_MOCK_DATA   = true;      // set false once loadLiveData() is written
+var REFRESH_SECONDS = 60;        // keeps within Netlify's free monthly credits
+var STALE_SECONDS   = 150;       // older data than this is hidden, not trusted
+var RELAY_URL = "/api/bus";      // the Netlify function; "" shows demo data
+var USE_MOCK_DATA   = !RELAY_URL;
 
 var MOCK = {                     // minutes from page load
   q69:  [12, 24, 37],
@@ -256,9 +257,21 @@ html[lang="uk"] .trains .list{font-size:3rem}
     });
   }
 
-  // TODO: MTA Bus Time (Q69_STOP_ID, Q100_STOP_ID), subway GTFS-realtime.
+  // Live bus times come from the relay (netlify/functions/bus.mjs). Trains are not connected yet.
   // Call done(data) on success. On failure, do nothing: the board will show NO DATA.
-  function loadLiveData(done) {}
+  function loadLiveData(done) {
+    var x = new XMLHttpRequest();
+    x.open("GET", RELAY_URL);
+    x.timeout = 15000;
+    x.onload = function () {
+      if (x.status !== 200) return;
+      try {
+        var r = JSON.parse(x.responseText);
+        if (r.q69 && r.q100) done(r);
+      } catch (e) {}
+    };
+    x.send();
+  }
 
   var CLOUD = '<path d="M9 23h15a6 6 0 0 0 .6-12A8 8 0 0 0 9.400 12.100 5.500 5.500 0 0 0 9 23z" fill="#c9d1d9"/>';
   var ICONS = {
