@@ -14,7 +14,7 @@ const first = v => Array.isArray(v) ? v[0] : v;
 async function arrivals({ route, stop }, key) {
   if (!stop) return [];
   const url = "https://bustime-classic.mta.info/api/siri/stop-monitoring.json?version=2&OperatorRef=MTA" +
-    "&MonitoringRef=" + stop + "&key=" + encodeURIComponent(key);
+    "&MonitoringRef=" + stop + "&MaximumStopVisits=8&MinimumStopVisitsPerLine=3&key=" + encodeURIComponent(key);
   const res = await fetch(url);
   if (!res.ok) throw new Error("MTA answered " + res.status);
   const delivery = first((await res.json()).Siri.ServiceDelivery.StopMonitoringDelivery);
