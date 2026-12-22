@@ -5,8 +5,8 @@
 const STOPS = {
   q69:     { route: "Q69",  stop: "552956" },
   q100:    { route: "Q100", stop: "553229" },
-  q69rev:  { route: "Q69",  stop: "" },   // opposite direction: add stop number
-  q100rev: { route: "Q100", stop: "" }
+  q69rev:  { route: "Q69",  stop: "553077" },   // opposite direction
+  q100rev: { route: "Q100", stop: "553228" }
 };
 
 const first = v => Array.isArray(v) ? v[0] : v;
