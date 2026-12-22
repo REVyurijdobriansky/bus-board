@@ -82,14 +82,6 @@ footer{top:95%;height:5%;font-size:1.7rem;color:#999;border-top:.1rem solid #222
 .card{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .card.reversed{box-shadow:inset 0 0 0 .8rem #fff}
 .reversed .dest{background:#fff;color:#000;padding:0 .8rem;border-radius:.6rem;display:inline-block}
-/* Horizontal rows (body.rows): the sooner bus moves to the top */
-.rows main{-webkit-flex-direction:column;flex-direction:column}
-.rows .card{-webkit-flex-direction:row;flex-direction:row;margin:.5rem 0;padding:0 2rem;min-height:0}
-.rows .card>div:first-child{width:27rem;text-align:left}
-.rows .arrival{display:block;-webkit-flex:1;flex:1}
-.rows .next{font-size:18rem;line-height:.9}
-.rows .then{font-size:3.4rem}
-.rows .status{width:32rem;white-space:normal;font-size:8.4rem;line-height:.95}
 header button{position:absolute;left:50%;width:7rem;height:5.6rem;color:#fff;background:#222;
   border:.2rem solid #666;border-radius:1rem;-webkit-appearance:none;
   display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center}
@@ -105,8 +97,21 @@ header button svg{width:3.8rem;height:3.8rem}
    Top = the bus to catch, below it the next two buses on that route. */
 #feat{position:absolute;top:10%;height:75%;left:0;right:0;padding:0 1rem;
   display:-webkit-flex;display:flex}
-.rows #feat{display:none}
-body:not(.rows) main{display:none}
+.sroute{display:none}
+/* Horizontal (body.rows): one row per route, sooner route on top.
+   Left = the bus to catch, right = the next two. */
+.rows #feat{-webkit-flex-direction:column;flex-direction:column}
+.rows .fcol{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:.6rem;margin:.4rem .6rem;-webkit-flex:1;flex:1;min-height:0}
+.rows .fcard{margin:0}
+.rows .fcard.big{grid-column:1;grid-row:1 / span 2}
+.rows .fcard.small{grid-column:2}
+.rows .fcard.big .fnum{font-size:14rem}
+.rows .fcard.big .fstat{font-size:5.2rem}
+.rows .fcard.small .fnum{font-size:6.6rem}
+.rows .fcard.small .fstat{font-size:3.6rem}
+.rows .sroute{display:inline;font-size:4.2rem;font-weight:800;margin-right:2.4rem}
+html[lang="uk"] .rows .fcard.big .fstat{font-size:4rem}
+html[lang="uk"] .rows .fcard.small .fstat{font-size:2.8rem}
 .fcol{-webkit-flex:1;flex:1;min-width:0;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;margin:0 .6rem}
 .fcard{min-height:0;margin:.5rem 0;border-radius:1.4rem;background:#222;
   display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;
@@ -132,7 +137,6 @@ html[lang="uk"] .fcard.big .fstat{font-size:4.4rem}
 html[lang="uk"] .fcard.small .fstat{font-size:2.8rem;margin-left:1.6rem}
 /* Ukrainian words are longer */
 html[lang="uk"] .status{font-size:5.4rem}
-html[lang="uk"] .rows .status{font-size:5rem;line-height:1.1}
 html[lang="uk"] .trains .list{font-size:3rem}
 </style>
 </head>
@@ -156,29 +160,16 @@ html[lang="uk"] .trains .list{font-size:3rem}
   <div id="clockTop">--:--</div>
 </header>
 
-<main>
-  <section class="card" id="card-q69">
-    <div><div class="route">Q69</div><div class="dest">Queens Plaza</div><div class="stop"></div></div>
-    <div class="arrival"><div class="next"><span class="num">--</span><span class="unit">min</span></div><div class="then">Then --</div></div>
-    <div class="status">NO DATA</div>
-  </section>
-  <section class="card" id="card-q100">
-    <div><div class="route">Q100</div><div class="dest">Queens Plaza</div><div class="stop"></div></div>
-    <div class="arrival"><div class="next"><span class="num">--</span><span class="unit">min</span></div><div class="then">Then --</div></div>
-    <div class="status">NO DATA</div>
-  </section>
-</main>
-
 <div id="feat">
   <div class="fcol" id="col-q69">
     <section class="fcard big" id="fq69-0"><div class="fhead"><span class="froute">Q69</span><span class="dest"></span></div><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat">NO DATA</div></section>
-    <section class="fcard small" id="fq69-1"><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
-    <section class="fcard small" id="fq69-2"><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
+    <section class="fcard small" id="fq69-1"><span class="sroute">Q69</span><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
+    <section class="fcard small" id="fq69-2"><span class="sroute">Q69</span><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
   </div>
   <div class="fcol" id="col-q100">
     <section class="fcard big" id="fq100-0"><div class="fhead"><span class="froute">Q100</span><span class="dest"></span></div><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat">NO DATA</div></section>
-    <section class="fcard small" id="fq100-1"><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
-    <section class="fcard small" id="fq100-2"><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
+    <section class="fcard small" id="fq100-1"><span class="sroute">Q100</span><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
+    <section class="fcard small" id="fq100-2"><span class="sroute">Q100</span><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
   </div>
 </div>
 
@@ -384,44 +375,6 @@ html[lang="uk"] .trains .list{font-size:3rem}
   function minutesLeft(at, now) { return Math.floor((at - now) / 60000); }
 
   var flipBack = 0;                     // time both cards return to Queens Plaza
-  var spoken = {};                      // what each card would announce
-
-  function renderCard(key, fresh, now) {
-    var q69 = key === "q69", reversed = flipBack > now;
-    var id = "card-" + key;
-    var times = fresh ? data[reversed ? key + "rev" : key] : [];
-    var walk = q69 ? (reversed ? WALK_TIME_Q69_REVERSE : WALK_TIME_Q69)
-                   : (reversed ? WALK_TIME_Q100_REVERSE : WALK_TIME_Q100);
-    var stopId = q69 ? (reversed ? Q69_REVERSE_STOP_ID : Q69_STOP_ID)
-                     : (reversed ? Q100_REVERSE_STOP_ID : Q100_STOP_ID);
-    var T = TEXT[lang];
-    var dest = !reversed ? T.plaza : (q69 ? T.elmhurst : T.rikers);
-    var card = $(id);
-    var mins = times.filter(function (t) { return t > now; })
-                    .sort(function (a, b) { return a - b; })
-                    .map(function (t) { return minutesLeft(t, now); });
-    // Skip buses you can't walk to in time. If none are reachable, keep them and show TOO LATE.
-    var catchable = mins.filter(function (m) { return m >= walk; });
-    if (catchable.length) mins = catchable;
-    var color = "", label = T.none;
-    if (mins.length) {
-      var buffer = mins[0] - walk;
-      if (buffer >= RELAX_BUFFER)      { color = "green"; label = T.go; }
-      else if (buffer >= LEAVE_BUFFER) { color = "amber"; label = T.leave; }
-      else if (buffer >= 0)            { color = "orange"; label = T.run; }
-      else                             { color = "red";   label = T.late; }
-    }
-    spoken[key] = announcement(key, dest, mins[0], label);
-    card.className = "card " + color + (reversed ? " reversed" : "");
-    card.querySelector(".dest").textContent = dest;
-    card.style.order = document.body.className === "rows" && mins.length ? mins[0] : (mins.length ? 0 : 9999);
-    card.querySelector(".num").textContent = mins.length ? mins[0] : "--";
-    card.querySelector(".then").textContent = T.then + " " + (mins.length > 1 ? mins[1] + " " + T.min : "--");
-    card.querySelector(".status").textContent = label;
-    card.querySelector(".stop").textContent = (lang === "uk" ? "→ " + dest : lang === "es" ? "Hacia " + dest : dest + "-bound") +
-      " · " + (stopId ? T.stop + " " + stopId : T.noStop);
-    card.querySelector(".unit").textContent = T.min;
-  }
 
   function statusFor(buffer) {
     var T = TEXT[lang];
@@ -447,6 +400,7 @@ html[lang="uk"] .trains .list{font-size:3rem}
       // Skip buses you can't walk to in time. If none are reachable, keep them and show TOO LATE.
       var ok = mins.filter(function (m) { return m >= walk; });
       if (ok.length) mins = ok;
+      $("col-" + key).style.order = document.body.className === "rows" && mins.length ? mins[0] : 0;
       for (var i = 0; i < 3; i++) {
         var card = $("f" + key + "-" + i), m = mins[i];
         var st = m !== undefined ? statusFor(m - walk) : { color: "", label: i === 0 ? T.none : "" };
@@ -472,8 +426,7 @@ html[lang="uk"] .trains .list{font-size:3rem}
     $("demo").textContent = TEXT[lang].demo;
     $("lang").textContent = BUTTON[NEXT_LANG[lang]];   // shows the next language
     $("updated").textContent = TEXT[lang].updated + " " + (updatedAt ? clock(new Date(updatedAt), true) : "--");
-    if (document.body.className === "rows") { renderCard("q69", fresh, now); renderCard("q100", fresh, now); }
-    else renderFeatured(fresh, now);
+    renderFeatured(fresh, now);
 
     var trains = (fresh ? data.trains : []).filter(function (t) { return t.at > now; }).slice(0, 4);
     $("trains").innerHTML = trains.map(function (t) {
@@ -505,14 +458,7 @@ html[lang="uk"] .trains .list{font-size:3rem}
     render();
   });
 
-  // Tap a bus card to hear its next arrival.
-  ["q69", "q100"].forEach(function (key) {
-    $("card-" + key).addEventListener("click", function () {
-      render();
-      speak(spoken[key]);
-    });
-  });
-
+  // Tap any panel to hear that bus.
   ["q69", "q100"].forEach(function (key) {
     [0, 1, 2].forEach(function (i) {
       $("f" + key + "-" + i).addEventListener("click", function () {
