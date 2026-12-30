@@ -15,7 +15,8 @@ const first = v => Array.isArray(v) ? v[0] : v;
 // Everything except the time is optional: if the MTA leaves a field out, it is simply left blank.
 function describe(j) {
   const mc = j.MonitoredCall, d = mc.Extensions?.Distances;
-  const out = { t: Date.parse(mc.ExpectedArrivalTime), m: Number(d?.DistanceFromCall), next: null, stop: first(mc.StopPointName) || null };
+  const meters = [d?.DistanceFromCall, mc.DistanceFromStop, d?.DistanceFromStop].map(Number).find(v => !isNaN(v) && v !== null);
+  const out = { t: Date.parse(mc.ExpectedArrivalTime), m: meters === undefined ? NaN : meters, next: null, stop: first(mc.StopPointName) || null };
   try {
     const here = Number(d.CallDistanceAlongRoute) - Number(d.DistanceFromCall);   // where the bus is on its route
     const ahead = [].concat(j.OnwardCalls?.OnwardCall || [])
@@ -24,6 +25,15 @@ function describe(j) {
       .sort((a, b) => a.at - b.at);
     if (ahead.length) out.next = ahead[0].name;
   } catch (e) {}
+  if (!out.next) {
+    try {   // other layout: each onward call says how far it is from the bus
+      const calls = [].concat(j.OnwardCalls?.OnwardCall || [])
+        .map(c => ({ d: Number(c.Extensions?.Distances?.DistanceFromCall ?? c.DistanceFromStop), name: first(c.StopPointName) }))
+        .filter(c => c.name && !isNaN(c.d) && c.d >= 0 && c.d < (out.m || Infinity))
+        .sort((a, b) => a.d - b.d);
+      if (calls.length) out.next = calls[0].name;
+    } catch (e) {}
+  }
   return out;
 }
 
@@ -44,11 +54,18 @@ async function arrivals({ route, stop }, key) {
     .sort((a, b) => a.t - b.t);
 }
 
-export default async () => {
+export default async (req) => {
   const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
   try {
     const key = Netlify.env.get("MTA_KEY");
     if (!key) throw new Error("Add a secret named MTA_KEY");
+    if (req?.url && new URL(req.url).searchParams.get("debug")) {
+      const res = await fetch("https://bustime-classic.mta.info/api/siri/stop-monitoring.json?version=2&OperatorRef=MTA" +
+        "&MonitoringRef=" + STOPS.q69.stop + "&MaximumStopVisits=2&StopMonitoringDetailLevel=calls&key=" + encodeURIComponent(key));
+      const v = first((await res.json()).Siri.ServiceDelivery.StopMonitoringDelivery).MonitoredStopVisit?.[0];
+      if (v?.MonitoredVehicleJourney?.OnwardCalls?.OnwardCall) v.MonitoredVehicleJourney.OnwardCalls.OnwardCall = v.MonitoredVehicleJourney.OnwardCalls.OnwardCall.slice(0, 2);
+      return new Response(JSON.stringify({ sample: v || null }, null, 1), { headers });
+    }
     const names = Object.keys(STOPS);
     const lists = await Promise.all(names.map(n => arrivals(STOPS[n], key)));
     const body = { trains: [], dist: {}, next: {}, stopName: {} };
