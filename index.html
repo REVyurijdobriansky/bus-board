@@ -30,6 +30,9 @@ var RELAX_BUFFER = 10;           // buffer >= this: GO (green)
 var LEAVE_BUFFER = 4;            // buffer >= this: LEAVE NOW (yellow), below: RUN (orange)
                                  // bus closer than your walk: TOO LATE (red)
 
+var TRAIN_WALK = 16;                // minutes to walk to the subway station
+var TRAIN_LEAVE_BUFFER = 2;         // train leaves this long after you could get there: yellow (18-20 min)
+var TRAIN_GO_BUFFER = 5;            // and from here up: green (21 min and more). Sooner than yellow: grey.
 var STRIP_MILES = 2;                // length of the little route line; buses farther away than this are not drawn
 var REFRESH_SECONDS = 60;        // keeps within Netlify's free monthly credits
 var STALE_SECONDS   = 150;       // older data than this is hidden, not trusted
@@ -41,7 +44,7 @@ var MOCK = {                     // minutes from page load
   q100: [7, 19, 31],
   q69rev:  [17, 29, 41],
   q100rev: [9, 22, 35],
-  trains: [["N", 3], ["W", 8], ["N", 12], ["W", 18]]
+  trains: [["N", 12], ["W", 19], ["N", 24], ["W", 33]]
 };
 /* ========================================== */
 </script>
@@ -77,6 +80,10 @@ main{position:absolute;top:10%;height:75%;left:0;right:0;padding:0 1rem;
 .trains .title{font-size:2.4rem;color:#bbb;font-weight:700}
 .trains .list{font-size:3.6rem;font-weight:700}
 .dot{color:#666;margin:0 1rem}
+.tr{display:inline-block;padding:0 1.1rem;margin-left:.9rem;border-radius:.8rem;line-height:1.25}
+.tr.g{background:#0b5e2b}
+.tr.y{background:#ffd60a;color:#000}
+.tr.x{background:#333;color:#999}
 footer{top:95%;height:5%;font-size:1.7rem;color:#999;border-top:.1rem solid #222}
 .demo{color:#000;background:#fff;font-weight:800;padding:0 .8rem;margin-left:1.5rem}
 .arrival{display:contents}
@@ -476,9 +483,12 @@ html[lang="uk"] .trains .list{font-size:3rem}
     renderFeatured(fresh, now);
 
     var trains = (fresh ? data.trains : []).filter(function (t) { return t.at > now; }).slice(0, 4);
+    // Colour by how much time is left after the walk to the station.
     $("trains").innerHTML = trains.map(function (t) {
-      return (t.line === "W" ? "W" : "N") + " " + minutesLeft(t.at, now) + TEXT[lang].m;
-    }).join('<span class="dot">•</span>') || "--";
+      var m = minutesLeft(t.at, now), buffer = m - TRAIN_WALK;
+      var cls = buffer >= TRAIN_GO_BUFFER ? "g" : buffer >= TRAIN_LEAVE_BUFFER ? "y" : "x";
+      return '<span class="tr ' + cls + '">' + (t.line === "W" ? "W" : "N") + " " + m + TEXT[lang].m + "</span>";
+    }).join("") || "--";
   }
 
   function refresh() {
