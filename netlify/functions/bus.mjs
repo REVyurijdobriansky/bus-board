@@ -54,21 +54,76 @@ async function arrivals({ route, stop }, key) {
     .sort((a, b) => a.t - b.t);
 }
 
-export default async (req) => {
+// ---------- Subway: N and W trains leaving Astoria-Ditmars Blvd toward Manhattan ----------
+// MTA publishes train times as a GTFS-realtime feed (a compact binary format), so this small reader decodes just what we need.
+const TRAIN_FEED = "https://api-endpoint.mta.info/Dataservice/mtagtfs/nyct%2Fgtfs-nqrw";
+const TRAIN_STOP = "R01S";            // Astoria-Ditmars Blvd, southbound (toward Manhattan)
+const TRAIN_LINES = ["N", "W"];
+
+function* fields(b, i = 0, end = b.length) {
+  while (i < end) {
+    let tag = 0, mul = 1, byte;
+    do { byte = b[i++]; tag += (byte & 127) * mul; mul *= 128; } while (byte & 128);
+    const f = Math.floor(tag / 8), wt = tag % 8;
+    if (wt === 0) {
+      let v = 0; mul = 1;
+      do { byte = b[i++]; v += (byte & 127) * mul; mul *= 128; } while (byte & 128);
+      yield { f, v };
+    } else if (wt === 2) {
+      let n = 0; mul = 1;
+      do { byte = b[i++]; n += (byte & 127) * mul; mul *= 128; } while (byte & 128);
+      yield { f, s: b.subarray(i, i + n) };
+      i += n;
+    } else if (wt === 1) i += 8;
+    else if (wt === 5) i += 4;
+    else return;                        // unknown format: stop reading
+  }
+}
+const text = u => new TextDecoder().decode(u);
+const eventTime = u => { for (const x of fields(u)) if (x.f === 2) return x.v; return 0; };
+
+function readTrains(buf, nowSec) {
+  const out = [];
+  for (const ent of fields(buf)) {
+    if (ent.f !== 2) continue;                                   // FeedMessage.entity
+    for (const tu of fields(ent.s)) {
+      if (tu.f !== 3) continue;                                  // FeedEntity.trip_update
+      let line = "", at = 0;
+      for (const part of fields(tu.s)) {
+        if (part.f === 1) for (const t of fields(part.s)) { if (t.f === 5) line = text(t.s); }   // trip.route_id
+        if (part.f === 2) {                                      // stop_time_update
+          let stop = "", arr = 0, dep = 0;
+          for (const u of fields(part.s)) {
+            if (u.f === 4) stop = text(u.s);
+            if (u.f === 2) arr = eventTime(u.s);
+            if (u.f === 3) dep = eventTime(u.s);
+          }
+          if (stop === TRAIN_STOP) at = dep || arr;
+        }
+      }
+      if (TRAIN_LINES.includes(line) && at >= nowSec - 30) out.push({ line, at: at * 1000 });
+    }
+  }
+  return out.sort((a, b) => a.at - b.at).slice(0, 6);
+}
+
+async function trains() {
+  try {
+    const res = await fetch(TRAIN_FEED);
+    if (!res.ok) return [];
+    return readTrains(new Uint8Array(await res.arrayBuffer()), Date.now() / 1000);
+  } catch (e) { return []; }              // trains are a bonus: never break the buses
+}
+export { readTrains };
+
+export default async () => {
   const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
   try {
     const key = Netlify.env.get("MTA_KEY");
     if (!key) throw new Error("Add a secret named MTA_KEY");
-    if (req?.url && new URL(req.url).searchParams.get("debug")) {
-      const res = await fetch("https://bustime-classic.mta.info/api/siri/stop-monitoring.json?version=2&OperatorRef=MTA" +
-        "&MonitoringRef=" + STOPS.q69.stop + "&MaximumStopVisits=2&StopMonitoringDetailLevel=calls&key=" + encodeURIComponent(key));
-      const v = first((await res.json()).Siri.ServiceDelivery.StopMonitoringDelivery).MonitoredStopVisit?.[0];
-      if (v?.MonitoredVehicleJourney?.OnwardCalls?.OnwardCall) v.MonitoredVehicleJourney.OnwardCalls.OnwardCall = v.MonitoredVehicleJourney.OnwardCalls.OnwardCall.slice(0, 2);
-      return new Response(JSON.stringify({ sample: v || null }, null, 1), { headers });
-    }
     const names = Object.keys(STOPS);
-    const lists = await Promise.all(names.map(n => arrivals(STOPS[n], key)));
-    const body = { trains: [], dist: {}, next: {}, stopName: {} };
+    const [lists, trainList] = await Promise.all([Promise.all(names.map(n => arrivals(STOPS[n], key))), trains()]);
+    const body = { trains: trainList, dist: {}, next: {}, stopName: {} };
     names.forEach((n, i) => {
       const l = lists[i];                       // every list below is in the same order as the times
       body[n] = l.map(x => x.t);
