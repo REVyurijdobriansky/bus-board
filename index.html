@@ -32,7 +32,7 @@ var LEAVE_BUFFER = 4;            // buffer >= this: LEAVE NOW (yellow), below: R
 
 var TRAIN_WALK = 16;                // minutes to walk to the subway station (trains sooner than this are hidden)
 var TRAIN_LEAVE_BUFFER = 2;         // train leaves this long after you could get there: yellow (18-20 min)
-var TRAIN_GO_BUFFER = 5;            // and from here up: green (21 min and more). Sooner than yellow: grey.
+var TRAIN_GO_BUFFER = 5;            // and from here up: green (21 min and more). Sooner than yellow (16-17 min): red.
 var STRIP_MILES = 2;                // length of the little route line; buses farther away than this are not drawn
 var REFRESH_SECONDS = 60;        // keeps within Netlify's free monthly credits
 var STALE_SECONDS   = 150;       // older data than this is hidden, not trusted
@@ -83,7 +83,7 @@ main{position:absolute;top:10%;height:75%;left:0;right:0;padding:0 1rem;
 .tr{display:inline-block;padding:0 1.1rem;margin-left:.9rem;border-radius:.8rem;line-height:1.25}
 .tr.g{background:#0b5e2b}
 .tr.y{background:#ffd60a;color:#000}
-.tr.x{background:#333;color:#999}
+.tr.x{background:#a30d14}
 footer{top:95%;height:5%;font-size:1.7rem;color:#999;border-top:.1rem solid #222}
 .demo{color:#000;background:#fff;font-weight:800;padding:0 .8rem;margin-left:1.5rem}
 .arrival{display:contents}
