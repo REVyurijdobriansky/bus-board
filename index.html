@@ -30,7 +30,7 @@ var RELAX_BUFFER = 10;           // buffer >= this: GO (green)
 var LEAVE_BUFFER = 4;            // buffer >= this: LEAVE NOW (yellow), below: RUN (orange)
                                  // bus closer than your walk: TOO LATE (red)
 
-var TRAIN_WALK = 16;                // minutes to walk to the subway station
+var TRAIN_WALK = 16;                // minutes to walk to the subway station (trains sooner than this are hidden)
 var TRAIN_LEAVE_BUFFER = 2;         // train leaves this long after you could get there: yellow (18-20 min)
 var TRAIN_GO_BUFFER = 5;            // and from here up: green (21 min and more). Sooner than yellow: grey.
 var STRIP_MILES = 2;                // length of the little route line; buses farther away than this are not drawn
@@ -44,7 +44,7 @@ var MOCK = {                     // minutes from page load
   q100: [7, 19, 31],
   q69rev:  [17, 29, 41],
   q100rev: [9, 22, 35],
-  trains: [["N", 12], ["W", 19], ["N", 24], ["W", 33]]
+  trains: [["N", 12], ["W", 17], ["N", 19], ["W", 26], ["N", 33]]
 };
 /* ========================================== */
 </script>
@@ -482,7 +482,8 @@ html[lang="uk"] .trains .list{font-size:3rem}
     $("updated").textContent = TEXT[lang].updated + " " + (updatedAt ? clock(new Date(updatedAt), true) : "--");
     renderFeatured(fresh, now);
 
-    var trains = (fresh ? data.trains : []).filter(function (t) { return t.at > now; }).slice(0, 4);
+    // Trains you could not reach even by running (sooner than the walk) are not shown at all.
+    var trains = (fresh ? data.trains : []).filter(function (t) { return minutesLeft(t.at, now) >= TRAIN_WALK; }).slice(0, 4);
     // Colour by how much time is left after the walk to the station.
     $("trains").innerHTML = trains.map(function (t) {
       var m = minutesLeft(t.at, now), buffer = m - TRAIN_WALK;
