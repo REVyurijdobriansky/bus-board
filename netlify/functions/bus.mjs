@@ -11,10 +11,27 @@ const STOPS = {
 
 const first = v => Array.isArray(v) ? v[0] : v;
 
+// One bus: arrival time, meters from your stop, and the name of the stop it reaches next.
+// Everything except the time is optional: if the MTA leaves a field out, it is simply left blank.
+function describe(j) {
+  const mc = j.MonitoredCall, d = mc.Extensions?.Distances;
+  const out = { t: Date.parse(mc.ExpectedArrivalTime), m: Number(d?.DistanceFromCall), next: null, stop: first(mc.StopPointName) || null };
+  try {
+    const here = Number(d.CallDistanceAlongRoute) - Number(d.DistanceFromCall);   // where the bus is on its route
+    const ahead = [].concat(j.OnwardCalls?.OnwardCall || [])
+      .map(c => ({ at: Number(c.Extensions?.Distances?.CallDistanceAlongRoute), name: first(c.StopPointName) }))
+      .filter(c => c.name && c.at >= here - 1 && c.at < Number(d.CallDistanceAlongRoute))
+      .sort((a, b) => a.at - b.at);
+    if (ahead.length) out.next = ahead[0].name;
+  } catch (e) {}
+  return out;
+}
+
 async function arrivals({ route, stop }, key) {
   if (!stop) return [];
   const url = "https://bustime-classic.mta.info/api/siri/stop-monitoring.json?version=2&OperatorRef=MTA" +
-    "&MonitoringRef=" + stop + "&MaximumStopVisits=8&MinimumStopVisitsPerLine=3&key=" + encodeURIComponent(key);
+    "&MonitoringRef=" + stop + "&MaximumStopVisits=8&MinimumStopVisitsPerLine=3&StopMonitoringDetailLevel=calls" +
+    "&key=" + encodeURIComponent(key);
   const res = await fetch(url);
   if (!res.ok) throw new Error("MTA answered " + res.status);
   const delivery = first((await res.json()).Siri.ServiceDelivery.StopMonitoringDelivery);
@@ -22,9 +39,9 @@ async function arrivals({ route, stop }, key) {
   return (delivery.MonitoredStopVisit || [])
     .map(v => v.MonitoredVehicleJourney)
     .filter(j => first(j.PublishedLineName) === route)
-    .map(j => Date.parse(j.MonitoredCall.ExpectedArrivalTime))  // live predictions only
-    .filter(t => !isNaN(t))
-    .sort((a, b) => a - b);
+    .map(describe)                       // live predictions only
+    .filter(x => !isNaN(x.t))
+    .sort((a, b) => a.t - b.t);
 }
 
 export default async () => {
@@ -34,8 +51,14 @@ export default async () => {
     if (!key) throw new Error("Add a secret named MTA_KEY");
     const names = Object.keys(STOPS);
     const lists = await Promise.all(names.map(n => arrivals(STOPS[n], key)));
-    const body = { trains: [] };
-    names.forEach((n, i) => body[n] = lists[i]);
+    const body = { trains: [], dist: {}, next: {}, stopName: {} };
+    names.forEach((n, i) => {
+      const l = lists[i];                       // every list below is in the same order as the times
+      body[n] = l.map(x => x.t);
+      body.dist[n] = l.map(x => (isNaN(x.m) ? null : Math.round(x.m)));
+      body.next[n] = l.map(x => x.next);
+      body.stopName[n] = (l.find(x => x.stop) || {}).stop || null;
+    });
     return new Response(JSON.stringify(body), { headers });
   } catch (e) {
     // Never echo the request URL: it contains the key.
