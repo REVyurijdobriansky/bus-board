@@ -30,6 +30,7 @@ var RELAX_BUFFER = 10;           // buffer >= this: GO (green)
 var LEAVE_BUFFER = 4;            // buffer >= this: LEAVE NOW (yellow), below: RUN (orange)
                                  // bus closer than your walk: TOO LATE (red)
 
+var STRIP_MILES = 2;                // length of the little route line; buses farther away than this are not drawn
 var REFRESH_SECONDS = 60;        // keeps within Netlify's free monthly credits
 var STALE_SECONDS   = 150;       // older data than this is hidden, not trusted
 var RELAY_URL = "/api/bus";      // the Netlify function; "" shows demo data
@@ -98,6 +99,18 @@ header button svg{width:3.8rem;height:3.8rem}
 #feat{position:absolute;top:10%;height:75%;left:0;right:0;padding:0 1rem;
   display:-webkit-flex;display:flex}
 .sroute{display:none}
+.fstrip{position:relative;width:90%;height:5.2rem;-webkit-flex:none;flex:none;text-align:left}
+.ftrack{position:absolute;left:0;right:0;top:0;height:3.2rem}
+.fline{position:absolute;left:0;right:0;top:50%;height:.4rem;margin-top:-.2rem;background:currentColor;opacity:.3;border-radius:.2rem}
+.fstop{position:absolute;right:0;top:0;bottom:0;width:.7rem;background:currentColor;border-radius:.3rem}
+.fbus{position:absolute;top:50%;width:3.6rem;height:2.2rem;margin:-1.1rem 0 0 -1.8rem;opacity:.5}
+.fbus.cur{width:5rem;height:3.1rem;margin:-1.55rem 0 0 -2.5rem;opacity:1}
+.fbus svg{width:100%;height:100%;display:block}
+.flabels{position:absolute;left:0;right:0;top:3.4rem;font-size:1.7rem;font-weight:700;line-height:1.5rem;white-space:nowrap;
+  display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between}
+.flabels span{overflow:hidden;text-overflow:ellipsis}
+.flabels .fl-r{margin-left:1.2rem;text-align:right;opacity:.85}
+.fcard.big .fnum{font-size:12rem}
 /* Horizontal (body.rows): one row per route, sooner route on top.
    Left = the bus to catch, right = the next two. */
 .rows #feat{-webkit-flex-direction:column;flex-direction:column}
@@ -105,9 +118,11 @@ header button svg{width:3.8rem;height:3.8rem}
 .rows .fcard{margin:0}
 .rows .fcard.big{grid-column:1;grid-row:1 / span 2}
 .rows .fcard.small{grid-column:2}
-.rows .fcard.big .fnum{font-size:14rem}
-.rows .fcard.big .fstat{font-size:5.2rem}
-.rows .fcard.small .fnum{font-size:6.6rem}
+.rows .fcard.big .fnum{font-size:11rem}
+.rows .fcard.big .froute{font-size:5rem}
+.rows .fcard.big .fstat{font-size:4.8rem}
+.rows .fcard.small .fnum{font-size:8.4rem}
+.fcard.small .fstat:empty{display:none}
 .rows .fcard.small .fstat{font-size:3.6rem}
 .rows .sroute{display:inline;font-size:4.2rem;font-weight:800;margin-right:2.4rem}
 html[lang="uk"] .rows .fcard.big .fstat{font-size:4rem}
@@ -130,7 +145,7 @@ html[lang="uk"] .rows .fcard.small .fstat{font-size:2.8rem}
 .fcard.big .fnum{font-size:15rem}
 .fcard.big .unit{font-size:3.6rem}
 .fcard.big .fstat{font-size:5.6rem;font-weight:800;line-height:1}
-.fcard.small .fnum{font-size:7.4rem}
+.fcard.small .fnum{font-size:9rem}
 .fcard.small .unit{font-size:2.6rem;margin-left:.5rem}
 .fcard.small .fstat{font-size:3.6rem;font-weight:800;margin-left:2.4rem}
 html[lang="uk"] .fcard.big .fstat{font-size:4.4rem}
@@ -162,19 +177,19 @@ html[lang="uk"] .trains .list{font-size:3rem}
 
 <div id="feat">
   <div class="fcol" id="col-q69">
-    <section class="fcard big" id="fq69-0"><div class="fhead"><span class="froute">Q69</span><span class="dest"></span></div><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat">NO DATA</div></section>
+    <section class="fcard big" id="fq69-0"><div class="fhead"><span class="froute">Q69</span><span class="dest"></span></div><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstrip" id="fq69-0-strip"></div><div class="fstat">NO DATA</div></section>
     <section class="fcard small" id="fq69-1"><span class="sroute">Q69</span><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
     <section class="fcard small" id="fq69-2"><span class="sroute">Q69</span><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
   </div>
   <div class="fcol" id="col-q100">
-    <section class="fcard big" id="fq100-0"><div class="fhead"><span class="froute">Q100</span><span class="dest"></span></div><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat">NO DATA</div></section>
+    <section class="fcard big" id="fq100-0"><div class="fhead"><span class="froute">Q100</span><span class="dest"></span></div><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstrip" id="fq100-0-strip"></div><div class="fstat">NO DATA</div></section>
     <section class="fcard small" id="fq100-1"><span class="sroute">Q100</span><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
     <section class="fcard small" id="fq100-2"><span class="sroute">Q100</span><div class="fnum"><span class="num">--</span><span class="unit">min</span></div><div class="fstat"></div></section>
   </div>
 </div>
 
 <div class="band row trains">
-  <div class="title">Astoria Blvd → Manhattan</div>
+  <div class="title">From Astoria–Ditmars Blvd</div>
   <div class="list" id="trains">--</div>
 </div>
 
@@ -207,18 +222,18 @@ html[lang="uk"] .trains .list{font-size:3rem}
     en: { go: "GO", leave: "LEAVE NOW", run: "RUN", late: "TOO LATE", none: "NO DATA",
           min: "min", m: "m", then: "Then", stop: "Stop", noStop: "Stop not set",
           plaza: "Queens Plaza", elmhurst: "East Elmhurst", rikers: "Rikers Island",
-          trains: "Astoria Blvd → Manhattan", hi: "H", lo: "L", humidity: "Humidity",
-          updated: "Last refresh", demo: "DEMO BUS TIMES" },
+          trains: "From Astoria–Ditmars Blvd", hi: "H", lo: "L", humidity: "Humidity",
+          updated: "Last refresh", demo: "DEMO BUS TIMES", yourStop: "Your stop", next: "Next", mi: "mi" },
     uk: { go: "ЙДЕМО", leave: "ЧАС ВИХОДИТИ", run: "БІЖИМО", late: "ЗАПІЗНО", none: "НЕМАЄ ДАНИХ",
           min: "хв", m: "хв", then: "Далі", stop: "Зупинка", noStop: "Зупинку не вказано",
           plaza: "Квінс-Плаза", elmhurst: "Іст-Елмгерст", rikers: "Острів Райкерс",
-          trains: "Асторія-бульвар → Мангеттен", hi: "Макс.", lo: "Мін.", humidity: "Вологість",
-          updated: "Оновлено", demo: "ДЕМО-ЧАС АВТОБУСІВ" },
+          trains: "Від Асторія–Дітмарс-бульвар", hi: "Макс.", lo: "Мін.", humidity: "Вологість",
+          updated: "Оновлено", demo: "ДЕМО-ЧАС АВТОБУСІВ", yourStop: "Ваша зупинка", next: "Далі", mi: "миль" },
     es: { go: "VAMOS", leave: "SAL YA", run: "CORRE", late: "MUY TARDE", none: "SIN DATOS",
           min: "min", m: "m", then: "Luego", stop: "Parada", noStop: "Parada sin definir",
           plaza: "Queens Plaza", elmhurst: "East Elmhurst", rikers: "Isla Rikers",
-          trains: "Astoria Blvd → Manhattan", hi: "Máx.", lo: "Mín.", humidity: "Humedad",
-          updated: "Actualizado", demo: "HORARIOS DE PRUEBA" }
+          trains: "Desde Astoria–Ditmars Blvd", hi: "Máx.", lo: "Mín.", humidity: "Humedad",
+          updated: "Actualizado", demo: "HORARIOS DE PRUEBA", yourStop: "Tu parada", next: "Próxima", mi: "mi" }
   };
   var lang = "en";
   var NEXT_LANG = { en: "uk", uk: "es", es: "en" };
@@ -385,6 +400,28 @@ html[lang="uk"] .trains .list{font-size:3rem}
   }
 
   // Featured layout: one column per route. Top = the bus to catch, below = the next two on that route.
+  var BUS_SVG = '<svg viewBox="0 0 32 20"><path fill="currentColor" fill-rule="evenodd" d="M4 1h24a3 3 0 0 1 3 3v11H1V4a3 3 0 0 1 3-3zM5 4v4h5V4zM12 4v4h5V4zM19 4v4h5V4zM26 4v4h3V4z"/><circle cx="8" cy="16.500" r="2.500" fill="currentColor"/><circle cx="24" cy="16.500" r="2.500" fill="currentColor"/></svg>';
+  function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+  // Little route line: your stop is the bar on the right, buses slide toward it as they get closer.
+  function drawStrip(key, items, cur, stopName, T) {
+    var max = STRIP_MILES * 1609.34, html = "", leftText = "", i;
+    for (i = items.length - 1; i >= 0; i--) {
+      var it = items[i];
+      if (it.meters === null || it.meters === undefined) continue;
+      var isCur = it === cur;
+      if (it.meters > max && !isCur) continue;
+      var pos = Math.max(0, Math.min(1, 1 - it.meters / max));
+      html += '<span class="fbus' + (isCur ? " cur" : "") + '" style="left:' + (3 + pos * 94) + '%">' + BUS_SVG + '</span>';
+    }
+    if (cur) {
+      if (cur.next) leftText = T.next + ": " + cur.next;
+      if (cur.meters !== null && cur.meters !== undefined) leftText += (leftText ? " · " : "") + (cur.meters / 1609.34).toFixed(1) + " " + T.mi;
+    }
+    $(key + "-strip").innerHTML = '<div class="ftrack"><span class="fline"></span><span class="fstop"></span>' + html + '</div>' +
+      '<div class="flabels"><span class="fl-l">' + esc(leftText) + '</span><span class="fl-r">' + esc(stopName || T.yourStop) + '</span></div>';
+  }
+
   var spokenF = {};
   function renderFeatured(fresh, now) {
     var reversed = flipBack > now, T = TEXT[lang];
@@ -394,12 +431,22 @@ html[lang="uk"] .trains .list{font-size:3rem}
       var walk = q69 ? (reversed ? WALK_TIME_Q69_REVERSE : WALK_TIME_Q69)
                      : (reversed ? WALK_TIME_Q100_REVERSE : WALK_TIME_Q100);
       var dest = !reversed ? T.plaza : (q69 ? T.elmhurst : T.rikers);
-      var mins = times.filter(function (t) { return t > now; })
-                      .sort(function (a, b) { return a - b; })
-                      .map(function (t) { return minutesLeft(t, now); });
+      var dist = fresh && data.dist ? data.dist[reversed ? key + "rev" : key] : null;
+      var nxt = fresh && data.next ? data.next[reversed ? key + "rev" : key] : null;
+      var stopName = fresh && data.stopName ? data.stopName[reversed ? key + "rev" : key] : null;
+      var items = times.map(function (t, n) {
+        var m = dist && dist[n] !== undefined ? dist[n] : null;
+        return { t: t, min: minutesLeft(t, now), meters: m, next: nxt ? nxt[n] : null };
+      }).filter(function (it) { return it.t > now; })
+        .sort(function (a, b) { return a.t - b.t; });
+      // Demo data has no positions, so make some up (about 200 m per minute).
+      if (USE_MOCK_DATA) items.forEach(function (it) { it.meters = it.min * 200; });
+      var mins = items.map(function (it) { return it.min; });
       // Skip buses you can't walk to in time. If none are reachable, keep them and show TOO LATE.
-      var ok = mins.filter(function (m) { return m >= walk; });
-      if (ok.length) mins = ok;
+      var okItems = items.filter(function (it) { return it.min >= walk; });
+      var shown = okItems.length ? okItems : items;
+      mins = shown.map(function (it) { return it.min; });
+      drawStrip("f" + key + "-0", items.slice(0, 4), shown[0], stopName, T);
       $("col-" + key).style.order = document.body.className === "rows" && mins.length ? mins[0] : 0;
       for (var i = 0; i < 3; i++) {
         var card = $("f" + key + "-" + i), m = mins[i];
@@ -407,7 +454,7 @@ html[lang="uk"] .trains .list{font-size:3rem}
         card.className = "fcard " + (i === 0 ? "big " : "small ") + st.color + (reversed ? " reversed" : "");
         card.querySelector(".num").textContent = m !== undefined ? m : "--";
         card.querySelector(".unit").textContent = T.min;
-        card.querySelector(".fstat").textContent = st.label;
+        card.querySelector(".fstat").textContent = i === 0 ? st.label : "";   // only the main bus says GO / LEAVE NOW / RUN
         if (i === 0) card.querySelector(".dest").textContent = dest;
         spokenF[key + i] = announcement(key, dest, m, st.label);
       }
